@@ -1,0 +1,21 @@
+diff --git a/htdocs/luci-static/resources/view/status/include/29_ports.js b/htdocs/luci-static/resources/view/status/include/29_ports.js
+index 9ff30bb4..4ea62826 100644
+--- a/htdocs/luci-static/resources/view/status/include/29_ports.js
++++ b/htdocs/luci-static/resources/view/status/include/29_ports.js
+@@ -462,8 +462,15 @@ return baseclass.extend({
+ 			}
+ 		}
+ 
++		/* A board can give the ports the order they have on the case:
++		 * getBuiltinEthernetPorts() hands it over as "order" */
++		const port_rank = function(port) {
++			return (port.order != null) ? +port.order : Infinity;
++		};
++
+ 		known_ports.sort(function(a, b) {
+-			return L.naturalCompare(a.device, b.device);
++			return (port_rank(a) - port_rank(b)) ||
++			       L.naturalCompare(a.device, b.device);
+ 		});
+ 
+ 		return E('div', { 'style': 'display:grid;grid-template-columns:repeat(auto-fit, minmax(70px, 1fr));margin-bottom:1em' }, known_ports.map(function(port) {

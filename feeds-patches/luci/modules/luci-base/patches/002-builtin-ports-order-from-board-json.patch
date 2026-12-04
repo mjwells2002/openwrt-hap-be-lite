@@ -1,0 +1,21 @@
+diff --git a/root/usr/share/rpcd/ucode/luci b/root/usr/share/rpcd/ucode/luci
+index 73e9f86f..e0b24032 100644
+--- a/root/usr/share/rpcd/ucode/luci
++++ b/root/usr/share/rpcd/ucode/luci
+@@ -750,6 +750,16 @@ const methods = {
+ 				}
+ 			}
+ 
++			/* board.json can list the ports in the order they have on the case */
++			if (type(board?.port_order) == 'array') {
++				for (let port in ports) {
++					let i = index(board.port_order, port.device);
++
++					if (i >= 0)
++						port.order = i;
++				}
++			}
++
+ 			return { result: ports };
+ 		}
+ 	},

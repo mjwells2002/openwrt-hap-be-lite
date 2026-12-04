@@ -27,6 +27,14 @@ an7563_setup_interfaces()
 		ucidef_set_interface_macaddr "lan" "$lan_mac"
 		ucidef_set_interface_macaddr "wan" "$wan_mac"
 		ucidef_set_label_macaddr "$wan_mac"
+		# The sockets on the back, left to right: "4" (2.5G), "3", "2", "1".
+		# The LuCI port status shows them in this order
+		json_add_array port_order
+		json_add_string "" eth1
+		json_add_string "" lan3
+		json_add_string "" lan2
+		json_add_string "" lan1
+		json_close_array
 		;;
 	*)
 		echo "Unsupported hardware. Network interfaces not initialized"
