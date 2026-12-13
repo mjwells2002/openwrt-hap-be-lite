@@ -820,7 +820,7 @@ index 7f840a92..31cff1f7 100644
  		hw->netdev_features |= NETIF_F_HW_TC;
  
  	hw->radiotap_timestamp.units_pos =
-@@ -540,6 +540,28 @@ mt7996_init_wiphy(struct ieee80211_hw *hw, struct mtk_wed_device *wed)
+@@ -540,6 +540,31 @@ mt7996_init_wiphy(struct ieee80211_hw *hw, struct mtk_wed_device *wed)
  				      NL80211_EXT_FEATURE_RADAR_BACKGROUND);
  
  	ieee80211_hw_set(hw, HAS_RATE_CONTROL);
@@ -841,6 +841,9 @@ index 7f840a92..31cff1f7 100644
 +		};
 +
 +		ieee80211_hw_set(hw, SW_CRYPTO_CONTROL);
++		/* mesh/IBSS per-peer group keys must reach set_key, which
++		 * keeps them in software; otherwise mac80211 rejects them */
++		ieee80211_hw_set(hw, SUPPORTS_PER_STA_GTK);
 +		wiphy->cipher_suites = ciphers;
 +		wiphy->n_cipher_suites = ARRAY_SIZE(ciphers);
 +		wiphy->interface_modes |= BIT(NL80211_IFTYPE_AP_VLAN);
@@ -1434,12 +1437,17 @@ index 0b8ab342..eace0677 100644
  	mt76_wcid_init(&msta_link->wcid, band_idx);
  	mt76_wcid_rx_group_pn_set(&msta_link->wcid, vif, &mlink->rx_group_pn);
  
-@@ -857,7 +974,7 @@ static int mt7996_set_key(struct ieee80211_hw *hw, enum set_key_cmd cmd,
+@@ -857,7 +974,12 @@ static int mt7996_set_key(struct ieee80211_hw *hw, enum set_key_cmd cmd,
  	    (key->cipher == WLAN_CIPHER_SUITE_TKIP ||
  	     key->cipher == WLAN_CIPHER_SUITE_CCMP) &&
  	    !(key->flags & IEEE80211_KEY_FLAG_PAIRWISE))
 -		return -EOPNOTSUPP;
 +		return dev->mt76.mmio.an7552 ? 1 : -EOPNOTSUPP;
++
++	/* per-peer group keys (mesh/IBSS) stay in software with the NPU */
++	if (dev->mt76.mmio.an7552 && sta &&
++	    !(key->flags & IEEE80211_KEY_FLAG_PAIRWISE))
++		return 1;
  
  	/* fall back to sw encryption for unsupported ciphers */
  	switch (key->cipher) {
