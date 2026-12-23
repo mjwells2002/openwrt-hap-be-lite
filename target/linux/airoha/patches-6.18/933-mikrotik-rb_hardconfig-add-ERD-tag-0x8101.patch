@@ -1,0 +1,24 @@
+Subject: [PATCH] mikrotik: rb_hardconfig: add ERD tag 0x8101 (data_1)
+
+hAP be lite (A42G-HbeP) stores its MT7992 EEPROM as tag 0x8101.
+---
+--- a/drivers/platform/mikrotik/rb_hardconfig.c
++++ b/drivers/platform/mikrotik/rb_hardconfig.c
+@@ -70,6 +70,7 @@
+  */
+ #define RB_WLAN_ERD_ID_SOLO		0x0001
+ #define RB_WLAN_ERD_ID_MULTI_8001	0x8001
++#define RB_WLAN_ERD_ID_MULTI_8101	0x8101
+ #define RB_WLAN_ERD_ID_MULTI_8201	0x8201
+ 
+ static struct kobject *hc_kobj;
+@@ -362,6 +363,9 @@
+ 		.erd_tag_id = RB_WLAN_ERD_ID_MULTI_8001,
+ 		.battr = __BIN_ATTR(data_0, S_IRUSR, hc_wlan_data_bin_read, NULL, 0),
+ 	}, {
++		.erd_tag_id = RB_WLAN_ERD_ID_MULTI_8101,
++		.battr = __BIN_ATTR(data_1, S_IRUSR, hc_wlan_data_bin_read, NULL, 0),
++	}, {
+ 		.erd_tag_id = RB_WLAN_ERD_ID_MULTI_8201,
+ 		.battr = __BIN_ATTR(data_2, S_IRUSR, hc_wlan_data_bin_read, NULL, 0),
+ 	}

@@ -1,0 +1,33 @@
+Subject: [PATCH] net: phy: air_en8811h: keep firmware loaded by the bootloader
+
+MikroTik RouterBOOT loads the EN8811H firmware itself.
+Reloading it from Linux breaks negotiation with NBASE-T link partners
+---
+diff -urN a/drivers/net/phy/air_en8811h.c b/drivers/net/phy/air_en8811h.c
+--- a/drivers/net/phy/air_en8811h.c	2026-12-22 17:34:14.134860912 +0000
++++ b/drivers/net/phy/air_en8811h.c	2026-12-22 17:34:14.144681386 +0000
+@@ -936,11 +936,21 @@
+ 		return -ENOMEM;
+ 	phydev->priv = priv;
+ 
+-	ret = en8811h_load_firmware(phydev);
+-	if (ret < 0)
+-		return ret;
++	if (device_property_read_bool(&phydev->mdio.dev,
++				      "airoha,keep-loaded-firmware") &&
++	    phy_read_mmd(phydev, MDIO_MMD_VEND1, EN8811H_PHY_FW_STATUS) ==
++	    EN8811H_PHY_READY) {
++		ret = air_buckpbus_reg_read(phydev, EN8811H_FW_VERSION,
++					    &priv->firmware_version);
++		if (ret < 0)
++			return ret;
++	} else {
++		ret = en8811h_load_firmware(phydev);
++		if (ret < 0)
++			return ret;
++	}
+ 
+ 	/* mcu has just restarted after firmware load */
+ 	priv->mcu_needs_restart = false;
+ 
+ 	priv->led[0].rules = AIR_DEFAULT_TRIGGER_LED0;

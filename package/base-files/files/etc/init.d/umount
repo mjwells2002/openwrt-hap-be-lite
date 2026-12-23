@@ -9,5 +9,7 @@ restart() {
 
 stop() {
 	sync
+	mount -o remount,ro / 2>/dev/null
+	grep -q " /overlay " /proc/mounts && mount -o remount,ro /overlay 2>/dev/null
 	/bin/umount -a -d -r
 }

@@ -1,0 +1,70 @@
+Subject: [PATCH] spi: airoha: support a GPIO chip-select switch
+
+---
+diff -urN a/drivers/spi/spi-airoha-snfi.c b/drivers/spi/spi-airoha-snfi.c
+--- a/drivers/spi/spi-airoha-snfi.c	2026-12-22 18:03:16.058543687 +0000
++++ b/drivers/spi/spi-airoha-snfi.c	2026-12-22 18:03:16.066820611 +0000
+@@ -10,6 +10,7 @@
+ #include <linux/delay.h>
+ #include <linux/device.h>
+ #include <linux/dma-mapping.h>
++#include <linux/gpio/consumer.h>
+ #include <linux/errno.h>
+ #include <linux/limits.h>
+ #include <linux/math.h>
+@@ -223,8 +224,18 @@
+ 	struct regmap *regmap_ctrl;
+ 	struct regmap *regmap_nfi;
+ 	struct clk *spi_clk;
++	/* optional board switch routing the single CS to the CS0 or CS1 flash */
++	struct gpio_desc *cs_select;
+ };
+ 
++static void airoha_snand_select_cs(struct airoha_snand_ctrl *as_ctrl,
++				   struct spi_device *spi)
++{
++	if (as_ctrl->cs_select)
++		gpiod_set_value_cansleep(as_ctrl->cs_select,
++					 spi_get_chipselect(spi, 0) == 1);
++}
++
+ static int airoha_snand_set_fifo_op(struct airoha_snand_ctrl *as_ctrl,
+ 				    u8 op_cmd, int op_len)
+ {
+@@ -564,6 +575,7 @@
+ 	int err;
+ 
+ 	as_ctrl = spi_controller_get_devdata(spi->controller);
++	airoha_snand_select_cs(as_ctrl, spi);
+ 
+ 	/* minimum oob size is 64 */
+ 	bytes = round_up(offs + len, 64);
+@@ -757,6 +769,7 @@
+ 	int err;
+ 
+ 	as_ctrl = spi_controller_get_devdata(spi->controller);
++	airoha_snand_select_cs(as_ctrl, spi);
+ 
+ 	/* minimum oob size is 64 */
+ 	bytes = round_up(offs + len, 64);
+@@ -938,6 +951,7 @@
+ 	int i, err;
+ 
+ 	as_ctrl = spi_controller_get_devdata(mem->spi->controller);
++	airoha_snand_select_cs(as_ctrl, mem->spi);
+ 
+ 	op_len = op->cmd.nbytes;
+ 	addr_len = op->addr.nbytes;
+@@ -1094,6 +1108,12 @@
+ 		return dev_err_probe(dev, PTR_ERR(as_ctrl->regmap_nfi),
+ 				     "failed to init spi nfi regmap\n");
+ 
++	as_ctrl->cs_select = devm_gpiod_get_optional(dev, "airoha,cs-select",
++						     GPIOD_OUT_LOW);
++	if (IS_ERR(as_ctrl->cs_select))
++		return dev_err_probe(dev, PTR_ERR(as_ctrl->cs_select),
++				     "failed to get cs-select gpio\n");
++
+ 	as_ctrl->spi_clk = devm_clk_get_enabled(dev, "spi");
+ 	if (IS_ERR(as_ctrl->spi_clk))
+ 		return dev_err_probe(dev, PTR_ERR(as_ctrl->spi_clk),

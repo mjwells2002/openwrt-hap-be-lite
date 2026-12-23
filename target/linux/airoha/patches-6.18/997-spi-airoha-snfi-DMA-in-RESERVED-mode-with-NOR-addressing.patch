@@ -1,0 +1,82 @@
+Subject: [PATCH] spi: airoha: snfi: DMA in RESERVED boot mode with NOR addressing
+
+In the RESERVED boot mode the NFI seems to run its DMA cache operations with a
+24-bit NOR-style address, taken from NOR_RD_ADDR and NOR_PROG_ADDR instead of
+the 16-bit RD_CTL3 / PG_CTL2 column.
+
+---
+diff -urN a/drivers/spi/spi-airoha-snfi.c b/drivers/spi/spi-airoha-snfi.c
+--- a/drivers/spi/spi-airoha-snfi.c	2026-12-23 00:57:03.335902163 +0000
++++ b/drivers/spi/spi-airoha-snfi.c	2026-12-23 00:57:22.072363521 +0000
+@@ -226,6 +226,7 @@
+ 	struct clk *spi_clk;
+ 	/* optional board switch routing the single CS to the CS0 or CS1 flash */
+ 	struct gpio_desc *cs_select;
++	bool nor_addr;
+ };
+ 
+ static void airoha_snand_select_cs(struct airoha_snand_ctrl *as_ctrl,
+@@ -698,6 +700,14 @@
+ 	if (err)
+ 		goto error_dma_unmap;
+ 
++	if (as_ctrl->nor_addr) {
++		err = regmap_write(as_ctrl->regmap_nfi,
++				   REG_SPI_NFI_NOR_RD_ADDR,
++				   desc->info.offset << 8);
++		if (err)
++			goto error_dma_unmap;
++	}
++
+ 	err = regmap_write(as_ctrl->regmap_nfi, REG_SPI_NFI_CMD, 0x0);
+ 	if (err)
+ 		goto error_dma_unmap;
+@@ -766,6 +780,7 @@
+ 	dma_addr_t dma_addr;
+ 	u32 wr_mode, val, opcode;
+ 	size_t bytes;
++	u8 first = 0;
+ 	int err;
+ 
+ 	as_ctrl = spi_controller_get_devdata(spi->controller);
+@@ -795,6 +810,12 @@
+ 	if (bytes > offs + len)
+ 		memset(txrx_buf + offs + len, 0xff, bytes - offs - len);
+ 
++	if (as_ctrl->nor_addr) {
++		first = txrx_buf[0];
++		memmove(txrx_buf, txrx_buf + 1, bytes - 1);
++		txrx_buf[bytes - 1] = 0xff;
++	}
++
+ 	err = airoha_snand_set_mode(as_ctrl, SPI_MODE_DMA);
+ 	if (err < 0)
+ 		return err;
+@@ -888,6 +915,14 @@
+ 	if (err)
+ 		goto error_dma_unmap;
+ 
++	if (as_ctrl->nor_addr) {
++		err = regmap_write(as_ctrl->regmap_nfi,
++				   REG_SPI_NFI_NOR_PROG_ADDR,
++				   (desc->info.offset << 8) | first);
++		if (err)
++			goto error_dma_unmap;
++	}
++
+ 	err = regmap_write(as_ctrl->regmap_nfi, REG_SPI_NFI_CMD, 0x80);
+ 	if (err)
+ 		goto error_dma_unmap;
+@@ -1125,7 +1160,11 @@
+ 		if (err)
+ 			return err;
+ 
+-		if (!(sfc_strap & 0x04)) {
++		if (!(sfc_strap & 0x04) &&
++		    device_property_read_bool(dev, "airoha,reserved-mode-nor-addr")) {
++			as_ctrl->nor_addr = true;
++			dev_info(dev, "Booted in RESERVED mode (UART_TXD was short to GND): DMA with 24-bit NOR addressing.\n");
++		} else if (!(sfc_strap & 0x04)) {
+ 			dma_enable = false;
+ 			dev_warn(dev, "Detected booting in RESERVED mode (UART_TXD was short to GND).\n");
+ 			dev_warn(dev, "This mode is known for incorrect DMA reading of some flashes.\n");

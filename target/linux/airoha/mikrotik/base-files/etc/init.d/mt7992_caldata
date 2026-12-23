@@ -1,0 +1,27 @@
+#!/bin/sh /etc/rc.common
+
+START=09
+
+boot() {
+	. /lib/functions.sh
+	[ "$(board_name)" = "mikrotik,hap-be-lite" ] || return 0
+
+	local src=/sys/firmware/mikrotik/hard_config/wlan_data/data_1
+	local dir=/tmp/fw/mediatek/mt7996
+	local cal="$dir/mt7992_eeprom_23.bin" f
+
+	mkdir -p "$dir"
+	cat "$src" > "$cal" 2>/dev/null
+	if [ "$(wc -c < "$cal")" != 7680 ] || \
+	   [ "$(hexdump -n 2 -e '1/2 "%04x"' "$cal")" != 7992 ]; then
+		logger -t mt7992-caldata "no valid calibration in $src"
+		rm -rf /tmp/fw
+		return 0
+	fi
+	for f in mt7992_eeprom.bin mt7992_eeprom_2i5i.bin mt7992_eeprom_2i5e.bin \
+		 mt7992_eeprom_23_2i5i.bin; do
+		ln -sf mt7992_eeprom_23.bin "$dir/$f"
+	done
+	echo -n /tmp/fw > /sys/module/firmware_class/parameters/path
+	logger -t mt7992-caldata "calibration from hard_config installed"
+}

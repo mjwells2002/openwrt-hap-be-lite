@@ -15,7 +15,7 @@ define Package/an7552-npu-firmware
   SECTION:=firmware
   CATEGORY:=Firmware
   TITLE:=Source-built AN7552 network processor firmware
-  DEPENDS:=@TARGET_airoha_an7563
+  DEPENDS:=@(TARGET_airoha_an7563||TARGET_airoha_mikrotik)
 endef
 
 define Package/an7552-npu-firmware/description
